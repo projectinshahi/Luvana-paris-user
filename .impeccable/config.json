@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "side-tab",
+        "value": "*",
+        "files": [
+          "components/LegalReturns.tsx"
+        ],
+        "createdAt": "2026-12-21T04:58:53.766Z",
+        "reason": "user requested: spec asks for the intro callout's border accent on the left in English and right in Arabic"
+      }
+    ]
+  }
+}

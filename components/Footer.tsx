@@ -15,7 +15,8 @@ export default function Footer() {
   return (
     <footer
       dir="ltr"
-      className="w-full bg-champagne text-ink-soft border-t border-line"
+      // Mobile: clear the fixed bottom nav (h-14 + py-2 = 4.5rem, plus the iPhone home-indicator inset).
+      className="w-full bg-champagne text-ink-soft border-t border-line pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0"
     >
       {/* Main Footer */}
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-12 md:py-16">
@@ -179,15 +180,15 @@ export default function Footer() {
             <p className={`text-muted text-sm ${isRTL ? 'font-arabic' : ''}`}>
               {t('footer.allRightsReserved')}
             </p>
-            <div className="flex flex-col md:flex-row gap-4 justify-center md:justify-end">
+            <div className="flex flex-col md:flex-row md:flex-wrap gap-4 justify-center md:justify-end">
               <Link href="/privacy" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
                 {t('footer.privacyPolicy')}
               </Link>
               <Link href="/terms" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
                 {t('footer.termsOfService')}
               </Link>
-              <Link href="/shipping" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
-                {t('footer.cookieSettings')}
+              <Link href="/returns" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
+                {t('Return & Refund Policy')}
               </Link>
             </div>
           </div>

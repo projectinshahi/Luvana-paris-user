@@ -5,7 +5,7 @@ import { ChevronRight, MapPin, Phone, Mail, Clock, type LucideIcon } from "lucid
 export type LegalSection = { id: string; icon: LucideIcon; heading: string; body: ReactNode };
 
 // Shared block renderer for legal content (paragraphs + bullet lists).
-export type LegalBlock = { p: string } | { ul: string[] };
+export type LegalBlock = { p: ReactNode } | { ul: ReactNode[] };
 export function LegalBlocks({ blocks }: { blocks: LegalBlock[] }) {
   return (
     <>
