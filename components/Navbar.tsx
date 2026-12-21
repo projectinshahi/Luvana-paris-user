@@ -756,6 +756,7 @@
 "use client";
 
 import Image from "next/image";
+import Link from "next/link";
 import { hideOnError, imageSrc } from "@/lib/cloudinary";
 
 import { useState, useEffect, useLayoutEffect, useRef } from "react";
@@ -1039,6 +1040,17 @@ export default function Navbar() {
 
           <div className="flex items-center gap-5">
 
+            <Link
+              href="/"
+              aria-label="Go to Home"
+              aria-current={pathname === "/" ? "page" : undefined}
+              className="group p-1.5 rounded-full transition-transform duration-200 active:scale-90 focus-visible:ring-2 focus-visible:ring-gold focus:outline-none"
+            >
+              <Home
+                size={19}
+                className={`transition-colors duration-300 group-hover:text-gold ${pathname === "/" ? "text-gold-dark" : "text-ink-soft"}`}
+              />
+            </Link>
             <button aria-label="Search" onClick={() => setShowSearch(true)} className="p-1.5 rounded-full focus-visible:ring-2 focus-visible:ring-gold focus:outline-none">
               <Search size={19} className="cursor-pointer text-ink-soft hover:text-gold transition-colors duration-300" />
             </button>
@@ -1224,6 +1236,7 @@ export default function Navbar() {
         <div className="flex items-center justify-between px-6 py-2">
 
           <button
+            aria-label="Go to Home"
             aria-current={pathname === "/" && !showWishlist && !showCart && !showSearch && !showLogin && !showUserDropdown ? "page" : undefined}
             onClick={() => {
               setShowWishlist(false);
@@ -1241,7 +1254,6 @@ export default function Navbar() {
               strokeWidth={pathname === "/" && !showWishlist && !showCart && !showSearch && !showLogin && !showUserDropdown ? 2 : 1.5}
               className={`transition-all duration-300 mt-1 ${pathname === "/" && !showWishlist && !showCart && !showSearch && !showLogin && !showUserDropdown ? "text-gold-dark" : "text-muted group-hover:text-gold"}`}
             />
-            <span className="sr-only">Home</span>
           </button>
 
           <button
