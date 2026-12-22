@@ -3,7 +3,7 @@
 
 import Image from "next/image";
 import { imageSrc, showPlaceholder } from "@/lib/cloudinary";
-import { Heart } from "lucide-react";
+import WishlistHeart from "@/components/WishlistHeart";
 import { useTranslation } from "react-i18next";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { useEffect, useState, useRef, useMemo } from "react";
@@ -12,7 +12,8 @@ import api from "@/lib/axios";
 import { getHome } from "@/lib/homeData";
 import Link from "next/link";
 import { Swiper, SwiperSlide } from 'swiper/react';
-import { Autoplay, Pagination, Keyboard, A11y } from 'swiper/modules';
+import { Autoplay, Pagination, Keyboard, A11y, FreeMode, Mousewheel } from 'swiper/modules';
+import { marqueeSwipe } from '@/lib/marqueeSwipe';
 import 'swiper/css';
 import 'swiper/css/pagination';
 
@@ -104,7 +105,6 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
         quantity: 1,
       });
 
-      console.log("✅ Cart Response:", response.data);
       toast.success("✅ Added to cart!");
     } catch (error: any) {
       console.error("❌ Cart error:", error?.response?.data || error.message);
@@ -113,33 +113,6 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
   };
 
 
-  /* ================= ADD TO WISHLIST ================= */
-  const handleAddToWishlist = async (product: Product, e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      const token = localStorage.getItem("token");
-      if (!token) {
-        toast.error("Please login first");
-        return;
-      }
-
-      const variantId = product.variants?.[0]?._id;
-      if (!variantId) {
-        toast.error("No variant available");
-        return;
-      }
-
-      const response = await api.post("/user/wishlist", {
-        variant: variantId,
-      });
-
-      console.log("✅ Wishlist Response:", response.data);
-      toast.success("❤️ Added to wishlist!");
-    } catch (error: any) {
-      console.error("❌ Wishlist error:", error?.response?.data || error.message);
-      toast.error(error?.response?.data?.message || "Failed to add to wishlist");
-    }
-  };
   // useEffect(() => {
   //   // const handleCountryChange = () => {
   //   //   const savedCountry = localStorage.getItem("selectedCountry");
@@ -211,7 +184,7 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
 
         /* Continuous marquee — constant-speed, seamless infinite scroll */
         .swiper-marquee .swiper-wrapper {
-          transition-timing-function: linear !important;
+          transition-timing-function: linear; /* no !important: a swipe's glide sets its own timing inline (lib/marqueeSwipe) */
         }
         
         /* Entrance animation */
@@ -258,7 +231,7 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
           <div
             ref={carouselRef}
             className="relative"
-            onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; hoverRef.current = true; const s = swiperRef.current; if (!s) return; s.autoplay?.stop(); s.setTransition(0); s.setTranslate(s.getTranslate()); }}
+            onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; hoverRef.current = true; const s = swiperRef.current; if (!s) return; s.autoplay?.stop(); s.setTransition(0); s.setTranslate(s.getTranslate()); s.animating = false; s.updateActiveIndex(); /* the freeze cancels the transition, so nothing clears the flag (loop mode ignores the arrows while it is set) and the index still names the slide it was heading to */ }}
             onPointerLeave={(e) => { if (e.pointerType !== "mouse") return; hoverRef.current = false; const s = swiperRef.current; if (!s) return; s.animating = false; /* freeze cancels the transition (no transitionend) → animating stays true → loop's slideNext bails; reset it so autoplay can advance */ s.setTransition(s.params.speed); s.autoplay?.start(); }}
           >
             {/* Prev — circular, vertically centered, on the carousel's left edge */}
@@ -272,7 +245,8 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
 
             <Swiper
               onSwiper={(s) => (swiperRef.current = s)}
-              modules={[Autoplay, Pagination, Keyboard, A11y]}
+              {...marqueeSwipe}
+              modules={[Autoplay, Pagination, Keyboard, A11y, FreeMode, Mousewheel]}
               spaceBetween={12}
               slidesPerView={2}
               loop={true}
@@ -324,13 +298,10 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
                       <div className="relative w-full aspect-[3/4] bg-linear-to-b from-champagne to-sand">
                         <div className="relative w-full h-full overflow-hidden">
                           {/* Wishlist */}
-                          <button
-                            onClick={(e) => handleAddToWishlist(product, e)}
-                            aria-label="Add to wishlist"
-                            className="absolute top-4 end-4 z-10 w-9 h-9 rounded-full bg-card/90 backdrop-blur-md flex items-center justify-center [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-300 hover:bg-champagne hover:text-gold text-ink-soft focus-visible:ring-2 focus-visible:ring-gold focus:outline-none"
-                          >
-                            <Heart className="w-4 h-4" />
-                          </button>
+                          <WishlistHeart
+                            variantId={product.variants?.[0]?._id}
+                            className="absolute top-4 end-4 z-10 w-9 h-9 bg-card/90 backdrop-blur-md [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100 transition-all duration-300 hover:bg-champagne hover:text-gold text-ink-soft"
+                          />
 
                           {image && (
                             <Image

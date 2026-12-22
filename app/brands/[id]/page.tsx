@@ -776,9 +776,9 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import WishlistHeart from "@/components/WishlistHeart";
 import {
   ShoppingCart,
-  Heart,
   Star,
   ChevronLeft,
   ChevronRight,
@@ -1433,19 +1433,21 @@ const handleImageMouseMove = useCallback(
             )}
 
             {/* Quantity + Cart */}
-            <div className="flex items-center gap-4">
-              <div className="flex border border-line rounded-lg">
+            <div className="flex items-center gap-3 sm:gap-4">
+              <div className="flex shrink-0 border border-line rounded-lg">
                 <button
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
+                  aria-label={currentLanguage === "ar" ? "تقليل الكمية" : "Decrease quantity"}
                   className="px-4 py-2 text-ink hover:bg-champagne transition"
                 >
                   -
                 </button>
-                <span className="px-6 py-2 border-x border-line text-ink">
+                <span className="px-4 sm:px-6 py-2 border-x border-line text-ink">
                   {quantity}
                 </span>
                 <button
                   onClick={() => setQuantity(quantity + 1)}
+                  aria-label={currentLanguage === "ar" ? "زيادة الكمية" : "Increase quantity"}
                   className="px-4 py-2 text-ink hover:bg-champagne transition"
                 >
                   +
@@ -1454,10 +1456,16 @@ const handleImageMouseMove = useCallback(
 
               <button
                onClick={handleAddToCart}
-              className="flex-1 bg-gold text-cream py-3 rounded-full uppercase tracking-wide hover:bg-gold-dark transition flex justify-center items-center gap-2">
-                <ShoppingCart size={18} />
+              className="flex-1 min-w-0 bg-gold text-cream py-3 rounded-full uppercase tracking-wide hover:bg-gold-dark transition flex justify-center items-center gap-2">
+                <ShoppingCart size={18} className="shrink-0" />
                 Add To Cart
               </button>
+
+              <WishlistHeart
+                variantId={product.variants?.[selectedVariant]?._id}
+                size={20}
+                className="shrink-0 w-12 h-12 border border-line text-ink hover:border-gold hover:text-gold-dark transition-colors"
+              />
             </div>
 
             {/* Description Sections */}

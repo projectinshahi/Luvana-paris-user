@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo, Suspense } from "react";
-import { ShoppingCart, Heart, X, Search, SlidersHorizontal, ChevronDown, Sparkles } from "lucide-react";
+import { ShoppingCart, X, Search, SlidersHorizontal, ChevronDown, Sparkles } from "lucide-react";
+import WishlistHeart from "@/components/WishlistHeart";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { getHome } from "@/lib/homeData";
@@ -75,7 +76,6 @@ function ProductCard({
   formatPrice,
   href,
   onAddToCart,
-  onWishlist,
 }: {
   product: Product;
   isArabic: boolean;
@@ -83,7 +83,6 @@ function ProductCard({
   formatPrice: (n: number) => string;
   href: string;
   onAddToCart: (e: React.MouseEvent) => void;
-  onWishlist: (e: React.MouseEvent) => void;
 }) {
   const selectedVariant =
     product.variants?.find((v) => v._id === selectedVariantId) ||
@@ -108,7 +107,7 @@ function ProductCard({
     // The product name is a real link stretched over the card (after:inset-0), so the
     // card opens with keyboard, middle-click and "open in new tab", and crawlers can
     // follow it. The wishlist and cart buttons sit above it (z-10).
-    <div className="lux-card group relative rounded-2xl overflow-hidden flex flex-col">
+    <div className="lux-card group relative rounded-2xl overflow-hidden flex flex-col h-full">
       {/* ── Image ── */}
       <div className="relative w-full aspect-[3/4] overflow-hidden bg-champagne">
         <img
@@ -122,23 +121,18 @@ function ProductCard({
         {/* Gradient overlay */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#2E2A26]/30 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
-        {/* Wishlist */}
-        <button
-          onClick={onWishlist}
-          aria-label={isArabic ? "أضف إلى المفضلة" : "Add to wishlist"}
-          // Hover-reveal only where hover exists: touch screens always show it.
-          className="absolute top-3 right-3 z-10 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0 text-ink-soft hover:text-gold"
-          style={{ background: "rgba(255,253,249,0.9)", backdropFilter: "blur(8px)" }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = "#FAF6EF"; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,253,249,0.9)"; }}
-        >
-          <Heart size={15} strokeWidth={2} />
-        </button>
+        {/* Wishlist — hover-reveal only where hover exists (touch screens always show it);
+            a saved heart always shows. */}
+        <WishlistHeart
+          variantId={selectedVariant?._id}
+          size={15}
+          className="absolute top-3 end-3 z-10 w-11 h-11 transition-all duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0 aria-pressed:opacity-100 aria-pressed:translate-y-0 text-ink-soft hover:text-gold bg-[rgba(255,253,249,0.9)] hover:bg-[#FAF6EF] backdrop-blur-[8px]"
+        />
       </div>
 
       {/* ── Content ── */}
       <div className="p-3 sm:p-4 flex flex-col flex-1">
-        <p className="text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.12em] mb-1"
+        <p className="text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.12em] mb-1"
           style={{ color: `${GOLD}99` }}>
           {brandName}
         </p>
@@ -153,8 +147,10 @@ function ProductCard({
           {desc}
         </p>
 
-        {/* Price — clean, no strike-through */}
-        <div className="mb-3">
+        {/* Price — clean, no strike-through. mt-auto keeps price and button level across a
+            row even when titles wrap differently (the description that fills the gap is
+            hidden on phones). */}
+        <div className="mt-auto mb-3">
           <span className="text-sm sm:text-base font-bold" style={{ color: "#2E2A26" }}>
             {formatPrice(price)}
           </span>
@@ -257,20 +253,6 @@ function BrandsPageContent() {
       toast.success("Added to cart!");
     } catch (err: any) {
       toast.error(err?.response?.data?.message || "Failed to add to cart");
-    }
-  };
-
-  const handleWishlist = async (e: React.MouseEvent, product: Product) => {
-    e.stopPropagation();
-    const token = localStorage.getItem("token");
-    if (!token) { toast.info("Please login to save items"); return; }
-    const variantId = selectedVariants[product._id] || product.variants?.[0]?._id;
-    if (!variantId) { toast.error("No variant available"); return; }
-    try {
-      await api.post("/user/wishlist", { variant: variantId });
-      toast.success("Saved to wishlist!");
-    } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to add to wishlist");
     }
   };
 
@@ -677,7 +659,6 @@ function BrandsPageContent() {
                         formatPrice={formatPrice}
                         href={`/brands/${product._id}`}
                         onAddToCart={(e) => handleAddToCart(e, product)}
-                        onWishlist={(e) => handleWishlist(e, product)}
                       />
                     </div>
                   ))}

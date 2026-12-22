@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/lib/useLanguage';
 import { Country, useCurrency } from '@/contexts/CurrencyContext';
 import { useRouter } from 'next/navigation';
+import { cldImage } from '@/lib/cloudinary';
 
 
 interface SettingsOverlayProps {
@@ -174,7 +175,7 @@ useEffect(() => {
                   >
                     {country.flagUrl ? (
                       <img
-                        src={country.flagUrl}
+                        src={cldImage(country.flagUrl, 40)}
                         alt=""
                         loading="lazy"
                         onError={(e) => { (e.currentTarget as HTMLImageElement).style.visibility = 'hidden'; }}

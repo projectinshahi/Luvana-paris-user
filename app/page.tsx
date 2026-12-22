@@ -10,7 +10,8 @@ export default async function Home() {
   const homeData = await fetchHomeData();
   return (
     <main className="flex flex-col">
-      <div className="pt-5 sm:pt-6 md:pt-8 pb-14 sm:pb-16 lg:pb-20">
+      {/* Clear the fixed navbar (it sets --navbar-h); the hero sits flush under it. */}
+      <div className="pt-[var(--navbar-h)] pb-14 sm:pb-16 lg:pb-20">
         <ImageSection initialData={homeData} />
         <CategoryBar initialData={homeData} />
         <BestSellers initialData={homeData} />

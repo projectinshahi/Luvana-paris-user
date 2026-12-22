@@ -16,7 +16,7 @@ export default function FaqView() {
         <div aria-hidden className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-96 rounded-full bg-gold/10 blur-3xl" />
         <div className="relative fade-in max-w-2xl">
           <nav aria-label="Breadcrumb" className="mb-3 text-sm text-muted flex items-center justify-center gap-1.5">
-            <Link href="/" className="hover:text-gold-dark transition rounded focus-visible:ring-2 focus-visible:ring-gold focus:outline-none">
+            <Link href="/" className="py-1 -my-1 hover:text-gold-dark transition rounded focus-visible:ring-2 focus-visible:ring-gold focus:outline-none">
               {isRTL ? "الرئيسية" : "Home"}
             </Link>
             <ChevronRight size={14} aria-hidden className="rtl:rotate-180" />

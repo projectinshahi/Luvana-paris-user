@@ -87,7 +87,7 @@ export default function RootLayout({
                download for glyphs actually rendered. */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){var d=document.documentElement;try{var l=localStorage.getItem("language");if(l&&l!=="en")d.setAttribute("data-i18n-pending","");var m=localStorage.getItem("heroRatio-m"),k=localStorage.getItem("heroRatio-d");if(+m>0)d.style.setProperty("--hero-ratio-m",m);if(+k>0)d.style.setProperty("--hero-ratio-d",k)}catch(e){}var f=document.createElement("link");f.rel="stylesheet";f.href=${JSON.stringify(GOOGLE_FONTS_URL)};document.head.appendChild(f)})();`,
+            __html: `(function(){var d=document.documentElement;try{var l=localStorage.getItem("language");if(l&&l!=="en")d.setAttribute("data-i18n-pending","");localStorage.removeItem("heroRatio-m");var k=localStorage.getItem("heroRatio-d");if(+k>0)d.style.setProperty("--hero-ratio-d",k)}catch(e){}var f=document.createElement("link");f.rel="stylesheet";f.href=${JSON.stringify(GOOGLE_FONTS_URL)};document.head.appendChild(f)})();`,
           }}
         />
         <noscript>

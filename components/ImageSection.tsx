@@ -167,47 +167,47 @@
 // }
 "use client";
 
-import Image from "next/image";
+import { getImageProps } from "next/image";
+import Link from "next/link";
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
-import localFont from "next/font/local";
 import { useTranslation } from "react-i18next";
-import { useIsMobile } from "@/lib/useIsMobile";
 import { getHome } from "@/lib/homeData";
-
-const libreBodoni = localFont({ src: "../public/fonts/libre-bodoni-latin.woff2", weight: "400", display: "swap" });
-const charm = localFont({ src: "../public/fonts/charm-latin.woff2", weight: "400", display: "swap" });
 
 interface Banner {
   _id: string;
   titleEnglish: string;
   titleArabic: string;
-  descriptionEnglish: string;
-  descriptionArabic: string;
   imageUrlEnglish: string;
   imageUrlArabic: string;
   imageMobileUrlEnglish?: string;
   imageMobileUrlArabic?: string;
+  linkUrl?: string;
   sortOrder: number;
   status: string;
 }
+
+// Phones held upright (below Tailwind's md, matching the max-md:portrait: classes
+// below) get the mobile art; a phone on its side keeps the 2:1 desktop banner.
+const PHONE_PORTRAIT = "(max-width: 767px) and (orientation: portrait)";
+// Same rule as the backend: a path on this site, never "//host" or "/\host".
+const INTERNAL_PATH = /^\/(?![/\\])/;
+
+const showable = (b: Banner) => b.status === "active" && Boolean(b.imageUrlEnglish || b.imageUrlArabic);
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default function ImageSection({ initialData }: { initialData?: any }) {
   const { i18n } = useTranslation("common");
   const isRTL = i18n.language === "ar";
-  const isMobile = useIsMobile();
 
   const [banners, setBanners] = useState<Banner[]>(() => {
     if (!initialData?.banners) return [];
     return (initialData.banners as Banner[])
-      .filter((b) => b.status === "active")
+      .filter(showable)
       .sort((a, b) => a.sortOrder - b.sortOrder);
   });
   const [current, setCurrent] = useState(0);
   const [isLoading, setIsLoading] = useState(() => !initialData);
-  // Real aspect ratio (w/h) of each banner image, measured on load and keyed by
-  // its URL, so the container can match the displayed image exactly — full width,
-  // full height, no side gaps and no cropping, whatever size was uploaded.
+  // Real aspect ratio (w/h) of each desktop image, measured on load and keyed by its URL.
   const [ratios, setRatios] = useState<Record<string, number>>({});
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -220,7 +220,7 @@ export default function ImageSection({ initialData }: { initialData?: any }) {
 
         if (data) {
           const activeBanners = data.banners
-            .filter((banner: Banner) => banner.status === "active")
+            .filter(showable)
             .sort((a: Banner, b: Banner) => a.sortOrder - b.sortOrder);
 
           setBanners(activeBanners);
@@ -283,84 +283,82 @@ export default function ImageSection({ initialData }: { initialData?: any }) {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, [banners.length, startAutoSlide, stopAutoSlide]);
 
-  // Which asset a banner shows at the current breakpoint. Used by both the
-  // container sizing below and the render, so the two can never disagree.
-  const srcFor = useCallback(
-    (banner: Banner) => {
-      const desktop = isRTL ? banner.imageUrlArabic : banner.imageUrlEnglish;
-      const mobile = isRTL ? banner.imageMobileUrlArabic : banner.imageMobileUrlEnglish;
-      return (isMobile && mobile) || desktop;
-    },
-    [isMobile, isRTL]
+  // This language's upload, else the other language's, so a missing one never leaves a hole.
+  const desktopSrc = useCallback(
+    (b: Banner) => (isRTL ? b.imageUrlArabic || b.imageUrlEnglish : b.imageUrlEnglish || b.imageUrlArabic),
+    [isRTL]
   );
+  const mobileSrc = (b: Banner) =>
+    isRTL ? b.imageMobileUrlArabic || b.imageMobileUrlEnglish : b.imageMobileUrlEnglish || b.imageMobileUrlArabic;
 
-  // Hero box: ONE ratio for the whole visit, set in CSS, so the hero never resizes —
-  // and never pushes the page — while banners load or rotate. Slides whose art
-  // matches it fill it edge to edge; any other slide is shown whole (object-contain)
-  // rather than cropped. Its value is the ratio measured on this device's previous
-  // visit (applied before first paint by app/layout.tsx), otherwise the defaults
-  // below, which follow the banner formats in use: portrait mobile assets and 2:1
-  // desktop banners. ponytail: change HERO_DEFAULT_RATIO (and the CSS fallbacks in
-  // sizeClass) if the house banner format changes; returning visitors adapt anyway.
-  // Phones only get portrait art if some banner ships a mobile asset; otherwise they show
-  // the landscape desktop banners, and a 9:16 box left first-time visitors with ~400px of
-  // empty space around them. Banners come from the server, so this is known at first paint.
-  const hasMobileArt = banners.some((b) => (isRTL ? b.imageMobileUrlArabic : b.imageMobileUrlEnglish));
-  const HERO_DEFAULT_RATIO = { mobile: hasMobileArt ? 9 / 16 : 2, desktop: 2 };
-  const sizeClass = hasMobileArt
-    ? "aspect-[var(--hero-ratio-m,9/16)] md:aspect-[var(--hero-ratio-d,2/1)]"
-    : "aspect-[var(--hero-ratio-m,2/1)] md:aspect-[var(--hero-ratio-d,2/1)]";
-  const sizeStyle = undefined;
-  const boxRatio = useMemo(() => {
+  // Upright phones: when every banner has mobile art, the hero fills the screen between
+  // the navbar (flush under it, no gap) and, below sm, the fixed bottom tab bar
+  // (4.5rem + safe area, as Footer reserves), and the art is cropped to fit; otherwise
+  // they get the desktop banners at 2:1. Banners come with the server render and
+  // <picture> picks the file, so there is no desktop→mobile swap.
+  // Desktop: ONE ratio for the whole visit, so the hero never resizes while banners
+  // load or rotate: the ratio measured on this device's previous visit (applied
+  // before first paint by app/layout.tsx), else 2:1.
+  const fillsPhone = banners.length > 0 && banners.every((b) => mobileSrc(b));
+  const sizeClass = `aspect-[2/1] md:aspect-[var(--hero-ratio-d,2/1)]${
+    fillsPhone
+      ? " max-md:portrait:aspect-auto max-md:portrait:h-[calc(100svh_-_var(--navbar-h))] max-sm:portrait:h-[calc(100svh_-_var(--navbar-h)_-_4.5rem_-_env(safe-area-inset-bottom))]"
+      : ""
+  }`;
+  const boxRatioD = useMemo(() => {
     if (typeof window === "undefined") return undefined;
-    const fromLastVisit = parseFloat(
-      getComputedStyle(document.documentElement).getPropertyValue(isMobile ? "--hero-ratio-m" : "--hero-ratio-d")
-    );
-    return fromLastVisit > 0 ? fromLastVisit : isMobile ? HERO_DEFAULT_RATIO.mobile : HERO_DEFAULT_RATIO.desktop;
-  }, [isMobile, HERO_DEFAULT_RATIO.mobile, HERO_DEFAULT_RATIO.desktop]);
+    return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--hero-ratio-d")) || 2;
+  }, []);
 
-  // The best ratio for this device, saved for the next visit (never applied mid-visit).
-  // On phones, banners that ship a mobile asset decide it, and portrait ones win over
-  // a landscape file put in the mobile slot. Otherwise the most common ratio wins; a
-  // tie goes to the banner shown first. Deterministic — not "whichever loaded first".
+  // The most common desktop ratio (a tie goes to the banner shown first), saved for
+  // the next visit — never applied mid-visit.
   const bestRatio = useMemo(() => {
-    const authored = isMobile
-      ? banners.filter((b) => (isRTL ? b.imageMobileUrlArabic : b.imageMobileUrlEnglish))
-      : banners;
-    const pool = authored.length ? authored : banners;
     const groups: { ratio: number; count: number; first: number }[] = [];
-    pool.forEach((banner, order) => {
-      const r = ratios[srcFor(banner)];
+    banners.forEach((banner, order) => {
+      const r = ratios[desktopSrc(banner)];
       if (!r) return;
       const g = groups.find((x) => Math.abs(x.ratio - r) / x.ratio < 0.02);
       if (g) g.count += 1;
       else groups.push({ ratio: r, count: 1, first: order });
     });
-    const candidates = isMobile && groups.some((g) => g.ratio < 1) ? groups.filter((g) => g.ratio < 1) : groups;
-    candidates.sort((x, y) => y.count - x.count || x.first - y.first);
-    return candidates[0]?.ratio;
-  }, [banners, ratios, srcFor, isMobile, isRTL]);
+    groups.sort((x, y) => y.count - x.count || x.first - y.first);
+    return groups[0]?.ratio;
+  }, [banners, ratios, desktopSrc]);
 
   useEffect(() => {
     if (!bestRatio) return;
     try {
-      localStorage.setItem(isMobile ? "heroRatio-m" : "heroRatio-d", String(bestRatio));
+      localStorage.setItem("heroRatio-d", String(bestRatio));
     } catch {}
-  }, [bestRatio, isMobile]);
+  }, [bestRatio]);
 
-  // A slide whose art matches the box fills it edge to edge; any other is shown whole
-  // on the backdrop instead of having its edges cut off. Until an image reports its
+  const measure = (img: HTMLImageElement, desktop: string) => {
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    // An upright phone showing mobile art says nothing about the desktop image.
+    if (fillsPhone && window.matchMedia(PHONE_PORTRAIT).matches) return;
+    const r = img.naturalWidth / img.naturalHeight;
+    setRatios((prev) => (prev[desktop] === r ? prev : { ...prev, [desktop]: r }));
+  };
+
+  // A desktop image that matches its box fills it edge to edge; any other is shown
+  // whole on the backdrop instead of having its edges cut off. Until it reports its
   // size it is contained too — identical to cover when it does match, never a crop.
-  const fitFor = (src: string) => {
-    const r = ratios[src];
-    if (!r || !boxRatio) return "object-contain";
-    return Math.abs(r - boxRatio) / boxRatio < 0.02 ? "object-cover" : "object-contain";
+  const fitClass = (desktop: string) => {
+    const r = ratios[desktop];
+    const matches = (box?: number) => Boolean(r && box && Math.abs(r - box) / box < 0.02);
+    return [
+      matches(2) ? "object-cover" : "object-contain",
+      matches(boxRatioD) ? "md:object-cover" : "md:object-contain",
+      fillsPhone && "max-md:portrait:object-cover",
+    ]
+      .filter(Boolean)
+      .join(" ");
   };
 
   // Loading state
   if (isLoading || !banners.length) {
     return (
-      <section className={`relative w-full overflow-hidden bg-champagne ${sizeClass}`} style={sizeStyle}>
+      <section className={`relative w-full overflow-hidden bg-champagne ${sizeClass}`}>
         <div className="absolute inset-0 skeleton-luxury" />
       </section>
     );
@@ -369,7 +367,6 @@ export default function ImageSection({ initialData }: { initialData?: any }) {
   return (
     <section
       className={`relative w-full overflow-hidden bg-champagne ${sizeClass}`}
-      style={sizeStyle}
       aria-roledescription="carousel"
       aria-label="Promotional banners"
       tabIndex={0}
@@ -378,19 +375,43 @@ export default function ImageSection({ initialData }: { initialData?: any }) {
       onMouseLeave={() => { if (banners.length > 1) startAutoSlide(); }}
     >
       {banners.map((banner, index) => {
-        // Mobile viewport uses the mobile image when present, else falls back to desktop.
-        const image = srcFor(banner);
-        const title = isRTL ? banner.titleArabic : banner.titleEnglish;
-        const description = isRTL
-          ? banner.descriptionArabic
-          : banner.descriptionEnglish;
+        const desktop = desktopSrc(banner);
+        const mobile = fillsPhone ? mobileSrc(banner) : undefined;
+        const href = banner.linkUrl && INTERNAL_PATH.test(banner.linkUrl) ? banner.linkUrl : undefined;
+        const first = index === 0;
+        const common = {
+          alt: (isRTL ? banner.titleArabic : banner.titleEnglish) || "Promotional banner",
+          fill: true,
+          // Full-bleed at every breakpoint, so the candidate width is the viewport width.
+          sizes: "100vw",
+          loading: first ? "eager" : "lazy",
+          fetchPriority: first ? "high" : undefined,
+        } as const;
+        const { props: img } = getImageProps({ ...common, src: desktop });
+        const mobileSet = mobile ? getImageProps({ ...common, src: mobile }).props.srcSet : undefined;
 
         const isActive = current === index;
         const isPrev = current === (index + 1) % banners.length;
 
+        const picture = (
+          <picture>
+            {mobileSet && <source media={PHONE_PORTRAIT} srcSet={mobileSet} sizes="100vw" />}
+            {/* biome-ignore lint/a11y/useAltText: alt comes from getImageProps */}
+            <img
+              {...img}
+              className={`${fitClass(desktop)} object-center`}
+              // Also catches an image that finished loading before hydration.
+              ref={(el) => { if (el?.complete) measure(el, desktop); }}
+              onLoad={(e) => measure(e.currentTarget, desktop)}
+            />
+          </picture>
+        );
+
         return (
           <div
             key={banner._id}
+            // Hidden slides stay out of the tab order and the accessibility tree.
+            inert={!isActive}
             className={`absolute inset-0 transition-all duration-1000 ease-in-out ${isActive
               ? "opacity-100 z-20 scale-100"
               : isPrev
@@ -402,64 +423,12 @@ export default function ImageSection({ initialData }: { initialData?: any }) {
               willChange: isActive || isPrev ? "opacity, transform" : "auto",
             }}
           >
-            <Image
-              src={image}
-              alt={title || "Promotional banner"}
-              fill
-              priority={index === 0}
-              className={`${fitFor(image)} object-center`}
-              // The hero is full-bleed at every breakpoint, so the candidate
-              // width is always the viewport width — capping it made wide
-              // displays upscale a 1600px file and look soft.
-              sizes="100vw"
-              loading={index === 0 ? "eager" : "lazy"}
-              onLoad={(e) => {
-                // Every slide reports its own ratio; the container follows
-                // whichever one is currently visible.
-                const img = e.currentTarget;
-                if (!img.naturalWidth || !img.naturalHeight) return;
-                const r = img.naturalWidth / img.naturalHeight;
-                setRatios((prev) => (prev[image] === r ? prev : { ...prev, [image]: r }));
-              }}
-            />
-
-            {/* Scrim and caption only where there is caption text to carry.
-                Banners with their wording baked into the artwork get neither,
-                so the image is not needlessly darkened — and a contained image
-                keeps a clean backdrop instead of dark bands. */}
-            {(title || description) && (
-              <>
-                <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/20 to-black/70" />
-
-                <div
-                  className={`relative z-30 h-full flex items-end px-4 pb-5 sm:px-8 sm:pb-8 md:px-14 md:pb-10 lg:px-16 lg:pb-12 transition-all duration-700 ${isActive ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
-                    } ${isRTL ? "justify-end text-right" : "justify-start text-left"}`}
-                >
-                  <div className="w-full max-w-[32rem] sm:max-w-[36rem] lg:max-w-[42rem] px-1 sm:px-0 pb-2 sm:pb-0">
-                    <h1
-                      className={`${libreBodoni.className}
-                    text-[24px] sm:text-[28px] md:text-[36px] lg:text-[44px] xl:text-[52px]
-                    leading-tight text-[#E3C6A8] mb-2 sm:mb-3
-                    transition-all duration-700 delay-100
-                    ${isActive ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}
-                  `}
-                >
-                  {title}
-                </h1>
-
-                <p
-                  className={`${charm.className}
-                    text-[15px] sm:text-[16px] md:text-[20px] lg:text-[24px]
-                    text-[#C5A059]
-                    transition-all duration-700 delay-200
-                    ${isActive ? "opacity-100 translate-y-0" : "opacity-0 translate-y-8"}
-                  `}
-                >
-                  {description}
-                </p>
-              </div>
-            </div>
-            </>
+            {href ? (
+              <Link href={href} className="absolute inset-0 block">
+                {picture}
+              </Link>
+            ) : (
+              picture
             )}
           </div>
         );

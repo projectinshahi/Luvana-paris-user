@@ -80,7 +80,6 @@ export default function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
       const token = localStorage.getItem("token");
       
       if (!token) {
-        console.log("⚠️ No token found - user not logged in");
         setCartItems([]);
         setSummary({
           itemCount: 0,
@@ -97,15 +96,12 @@ export default function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
         return;
       }
 
-      console.log("🔄 Fetching cart with token...");
       const res = await api.get("/user/cart");
-      console.log("✅ Cart API Response:", res.data);
       setCartItems(res.data.items || []);
       setSummary(res.data.summary || {});
     } catch (error: any) {
       console.error("❌ Cart fetch error:", error?.response?.data || error.message);
       if (error?.response?.status === 401) {
-        console.log("⚠️ Unauthorized - clearing cart");
         setCartItems([]);
       }
     } finally {
@@ -116,7 +112,6 @@ export default function CartSidebar({ isOpen, onClose }: CartSidebarProps) {
   // Fetch on mount and when sidebar opens
   useEffect(() => {
     if (isOpen) {
-      console.log("🔄 Fetching cart...");
       fetchCart();
     }
   }, [isOpen]);

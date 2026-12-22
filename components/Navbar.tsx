@@ -787,6 +787,7 @@ import { useLanguage } from "@/lib/useLanguage";
 import { useCurrency } from "@/contexts/CurrencyContext";
 import { COUNTRIES } from "@/lib/countries";
 import { API_BASE_URL } from "@/lib/apiBase";
+import { syncWishlist } from "@/lib/wishlist";
 type CountryFromBackend = {
   _id: string;
   nameEnglish: string;
@@ -801,6 +802,10 @@ export default function Navbar() {
   const pathname = usePathname();
   const dispatch = useAppDispatch();
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
+  // The navbar is on every page, so it keeps the shared wishlist (every heart) in step
+  // with sign-in: loaded on first visit and after login, cleared after logout.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: re-sync whenever auth changes
+  useEffect(() => { syncWishlist(); }, [isAuthenticated]);
   const { t } = useTranslation("common");
   const { isRTL, languages, changeLanguage, currentLang } = useLanguage();
   const { selectedCountry, setSelectedCountry, countries } = useCurrency();
@@ -821,7 +826,9 @@ export default function Navbar() {
   const navRef = useRef<HTMLDivElement>(null);
 
   // ✅ NEW PROMOTION STATES
-  const [offers, setOffers] = useState<string[]>([]);
+  // Fetched once; the language is picked at render, so switching it needs no refetch.
+  const [promos, setPromos] = useState<{ contentEnglish?: string; contentArabic?: string }[]>([]);
+  const offers = promos.map((p) => (isRTL ? p.contentArabic : p.contentEnglish)).filter(Boolean) as string[];
   const [offerIndex, setOfferIndex] = useState(0);
 
   // ✅ FETCH PROMOTION STRIP
@@ -840,21 +847,14 @@ export default function Navbar() {
 
         // Backend already filters by status:'active'; no need to re-filter.
         // The select projection omits status, so re-checking it here would always fail.
-        const activePromotions = items
-          .sort((a: any, b: any) => a.sortOrder - b.sortOrder)
-          .map((item: any) =>
-            isRTL ? item.contentArabic : item.contentEnglish
-          )
-          .filter(Boolean);
-
-        setOffers(activePromotions);
+        setPromos(items.sort((a: any, b: any) => a.sortOrder - b.sortOrder));
       } catch (error) {
         console.error("Promotion fetch error:", error);
       }
     };
 
     fetchPromotions();
-  }, [isRTL]);
+  }, []);
 
   // useEffect(() => {
   //   const fetchCountries = async () => {
@@ -929,7 +929,7 @@ export default function Navbar() {
     }, 5000);
 
     return () => clearInterval(interval);
-  }, [offers]);
+  }, [offers.length]);
 
   // ✅ CLOSE DROPDOWN ON OUTSIDE CLICK
   useEffect(() => {
@@ -971,7 +971,7 @@ export default function Navbar() {
     const el = navRef.current;
     if (!el) return;
     const publish = () =>
-      document.documentElement.style.setProperty("--navbar-h", `${Math.round(el.getBoundingClientRect().height)}px`);
+      document.documentElement.style.setProperty("--navbar-h", `${el.getBoundingClientRect().height}px`);
     publish();
     const observer = new ResizeObserver(publish);
     observer.observe(el);
@@ -1116,7 +1116,7 @@ export default function Navbar() {
                 >
                   {selectedCountry?.flagUrl && (
                     <img
-                      src={imageSrc(selectedCountry.flagUrl)}
+                      src={imageSrc(selectedCountry.flagUrl, 40)}
                       alt={selectedCountry.nameEnglish}
                       onError={hideOnError}
                       className="w-5 h-5 rounded-full object-cover border border-line"
@@ -1142,7 +1142,7 @@ export default function Navbar() {
                           }`}
                       >
                         <img
-                          src={imageSrc(country.flagUrl)}
+                          src={imageSrc(country.flagUrl, 40)}
                           alt={country.nameEnglish}
                           onError={hideOnError}
                           className="w-5 h-5 rounded-full object-cover border border-line"
