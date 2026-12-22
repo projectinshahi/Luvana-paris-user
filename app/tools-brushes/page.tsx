@@ -526,7 +526,7 @@ export default function ToolsBrushesPage() {
                       className="card-enter"
                       style={{ animationDelay: `${Math.min(idx * 40, 300)}ms` }}
                     >
-                      <div className="lux-card group relative rounded-2xl overflow-hidden cursor-pointer flex flex-col">
+                      <div className="lux-card group relative rounded-2xl overflow-hidden cursor-pointer flex flex-col h-full">
 
                         {/* Image */}
                         <div className="relative w-full aspect-[3/4] overflow-hidden bg-champagne">
@@ -560,7 +560,7 @@ export default function ToolsBrushesPage() {
                         {/* Content */}
                         <div className="p-3 sm:p-4 flex flex-col flex-1">
                           <p
-                            className="text-[9px] sm:text-[10px] font-medium uppercase tracking-[0.12em] mb-1"
+                            className="text-[10px] sm:text-[11px] font-medium uppercase tracking-[0.12em] mb-1"
                             style={{ color: `${GOLD}99` }}
                           >
                             {product.brand}
@@ -574,7 +574,7 @@ export default function ToolsBrushesPage() {
                             {product.description}
                           </p>
 
-                          <div className="mb-3">
+                          <div className="mt-auto mb-3">
                             <span
                               className="text-sm sm:text-base font-semibold"
                               style={{ color: "#2E2A26" }}

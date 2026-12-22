@@ -8,6 +8,7 @@ import { useCurrency } from "@/contexts/CurrencyContext";
 import Image from "next/image";
 import { imageSrc, showPlaceholder } from "@/lib/cloudinary";
 import { useDrawer } from "@/lib/useDrawer";
+import { forgetWishlistItem, setWishlist } from "@/lib/wishlist";
 
 interface WishlistItem {
   _id: string;
@@ -52,9 +53,8 @@ export default function WishlistSidebar({
     try {
       setLoading(true);
       const res = await api.get("/user/wishlist");
-      console.log("✅ Wishlist API Response:", res.data);
-      console.log("✅ Items count:", res.data.items?.length || 0);
       setWishlistItems(res.data.items || []);
+      setWishlist(res.data.items || []); // the hearts on the page follow this list
     } catch (error: any) {
       console.error("❌ Wishlist fetch error:", error?.response?.data || error.message);
     } finally {
@@ -64,10 +64,7 @@ export default function WishlistSidebar({
 
   // Fetch on mount and when sidebar opens
   useEffect(() => {
-    if (isOpen) {
-      console.log("🔄 Fetching wishlist...");
-      fetchWishlist();
-    }
+    if (isOpen) fetchWishlist();
   }, [isOpen]);
 
   /* ================= REMOVE ITEM ================= */
@@ -77,6 +74,7 @@ export default function WishlistSidebar({
       setWishlistItems((prev) =>
         prev.filter((item) => item._id !== wishlistId)
       );
+      forgetWishlistItem(wishlistId);
     } catch (error: any) {
       console.error("Remove wishlist error:", error?.response?.data);
     }

@@ -187,7 +187,7 @@
 // }
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useRouter } from "next/navigation";
 import { getHome } from "@/lib/homeData";
@@ -206,6 +206,19 @@ type Brand = {
   status: string;
 };
 
+// One swipeable row at every width: native scrolling (touch, trackpad, keyboard focus),
+// no scrollbar, never wrapping however many categories the admin adds. pan-y stays
+// allowed so a vertical swipe that starts on the bar still scrolls the page.
+const ROW =
+  "flex flex-nowrap overflow-x-auto overflow-y-hidden scroll-smooth touch-pan-x touch-pan-y [scrollbar-width:none] [&::-webkit-scrollbar]:hidden";
+const DROPDOWN_W = 320; // w-80; narrower screens get the viewport minus 1rem each side
+
+// Admin-entered names come in mixed case ("Skin care", "NAIL CARE"); show them alike.
+const sentenceCase = (s: string) => {
+  const t = s.trim().toLowerCase();
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export default function CategoryBar({ initialData }: { initialData?: any }) {
   const { i18n } = useTranslation("common");
@@ -213,7 +226,7 @@ export default function CategoryBar({ initialData }: { initialData?: any }) {
 
   const [selectedItem, setSelectedItem] = useState<string>("new");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
-  const [dropdownLeft, setDropdownLeft] = useState(12);
+  const [dropdownLeft, setDropdownLeft] = useState(16);
 
   const [categories, setCategories] = useState<Category[]>(() =>
     ((initialData?.categories as Category[] | undefined) ?? []).filter((c) => c.status === "active")
@@ -223,26 +236,12 @@ export default function CategoryBar({ initialData }: { initialData?: any }) {
   );
 
   const isRTL = i18n.language === "ar";
+  const catLabel = (cat: Category) => (isRTL ? cat.nameArabic : sentenceCase(cat.nameEnglish));
 
-  // Drag and swipe support
+  const barRef = useRef<HTMLDivElement>(null);
   const categoryScrollRef = useRef<HTMLDivElement>(null);
-  const brandsBtnRef = useRef<HTMLButtonElement>(null);
-  
-  // Premium physics for smooth interaction
-  const isDraggingRef = useRef(false);
-  const startXRef = useRef(0);
-  const scrollLeftRef = useRef(0);
-  const velocityRef = useRef(0);
-  const lastXRef = useRef(0);
-  const lastTimeRef = useRef(0);
-  const momentumAnimationRef = useRef<number | null>(null);
-  const isMovingRef = useRef(false);
-
-  // Physics constants for premium smooth feel
-  const FRICTION = 0.92;
-  const MIN_VELOCITY = 0.05;
-  const VELOCITY_MULTIPLIER = 2;
-  const SCROLL_MULTIPLIER = 1.8;
+  const brandsBtnRef = useRef<HTMLButtonElement>(null); // mobile row
+  const brandsBtnDesktopRef = useRef<HTMLButtonElement>(null); // md+ row
 
   // ================= FETCH DATA =================
   useEffect(() => {
@@ -269,10 +268,17 @@ export default function CategoryBar({ initialData }: { initialData?: any }) {
     fetchHomeData();
   }, [initialData]);
 
-  // Keep the selected pill fully in view (scroll-padding leaves the safe edge gap).
+  // Keep the selected pill fully in view, scrolling only the pill row (scrollIntoView
+  // also scrolled the page down to the row on load whenever it sat below the fold).
   useEffect(() => {
-    const el = categoryScrollRef.current?.querySelector<HTMLElement>('[data-active="true"]');
-    el?.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    const row = categoryScrollRef.current;
+    const el = row?.querySelector<HTMLElement>('[data-active="true"]');
+    if (!row || !el) return;
+    const gap = parseFloat(getComputedStyle(row).scrollPaddingInlineStart) || 0; // the safe edge gap
+    const r = el.getBoundingClientRect();
+    const b = row.getBoundingClientRect();
+    const dx = r.left < b.left + gap ? r.left - b.left - gap : r.right > b.right - gap ? r.right - b.right + gap : 0;
+    if (dx) row.scrollTo({ left: row.scrollLeft + dx, behavior: "smooth" });
   }, [selectedItem, categories]);
 
  
@@ -290,237 +296,73 @@ const handleClick = (key: string) => {
   }
 };
 
-  /* ================= PREMIUM DRAG AND SWIPE HANDLERS ================= */
-  
+  // The Brands menu lives outside both scrolling rows (they would clip it), under the
+  // whole bar: centred on the visible Brands tab, then clamped 1rem inside the screen
+  // edges so every brand name shows in full at any width, LTR or RTL.
   const updateDropdownPosition = () => {
-    if (brandsBtnRef.current && categoryScrollRef.current) {
-      const btnRect = brandsBtnRef.current.getBoundingClientRect();
-      
-      let left = btnRect.left;
-      const dropdownWidth = 240; 
-      
-      if (left + dropdownWidth > window.innerWidth - 12) {
-         left = window.innerWidth - dropdownWidth - 12;
-      }
-      if (left < 12) left = 12;
-
-      setDropdownLeft(left);
-    }
+    const bar = barRef.current;
+    const btn = [brandsBtnRef.current, brandsBtnDesktopRef.current].find((b) => b?.offsetWidth);
+    if (!bar || !btn) return;
+    const width = bar.clientWidth;
+    const w = Math.min(DROPDOWN_W, width - 32);
+    const b = btn.getBoundingClientRect();
+    const center = b.left + b.width / 2 - bar.getBoundingClientRect().left;
+    setDropdownLeft(Math.min(Math.max(center - w / 2, 16), width - 16 - w));
   };
 
-  const calculateVelocity = (currentX: number, previousX: number, timeDiff: number) => {
-    if (timeDiff <= 0) return 0;
-    const rawVelocity = (previousX - currentX) / timeDiff;
-    return rawVelocity * VELOCITY_MULTIPLIER;
-  };
+  useLayoutEffect(() => {
+    if (openMenu !== "brands") return;
+    updateDropdownPosition();
+    window.addEventListener("resize", updateDropdownPosition);
+    return () => window.removeEventListener("resize", updateDropdownPosition);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openMenu]);
 
-  const applyMomentumScrolling = (initialVelocity: number) => {
-    if (momentumAnimationRef.current) {
-      cancelAnimationFrame(momentumAnimationRef.current);
-    }
+  const pill = (active: boolean) =>
+    active ? "text-gold-dark border-gold bg-champagne" : "text-ink-soft border-transparent hover:text-gold-dark";
 
-    let velocity = initialVelocity;
-    const animate = () => {
-      if (!categoryScrollRef.current || Math.abs(velocity) < MIN_VELOCITY) {
-        velocity = 0;
-        isMovingRef.current = false;
-        return;
-      }
-
-      isMovingRef.current = true;
-      categoryScrollRef.current.scrollLeft += velocity;
-      velocity *= FRICTION;
-      momentumAnimationRef.current = requestAnimationFrame(animate);
-    };
-
-    momentumAnimationRef.current = requestAnimationFrame(animate);
-  };
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    if (!categoryScrollRef.current) return;
-    
-    isDraggingRef.current = true;
-    isMovingRef.current = true;
-    
-    if (momentumAnimationRef.current) {
-      cancelAnimationFrame(momentumAnimationRef.current);
-    }
-
-    startXRef.current = e.pageX - categoryScrollRef.current.offsetLeft;
-    scrollLeftRef.current = categoryScrollRef.current.scrollLeft;
-    lastXRef.current = e.pageX;
-    lastTimeRef.current = Date.now();
-    
-    categoryScrollRef.current.style.cursor = "grabbing";
-    categoryScrollRef.current.style.scrollBehavior = "auto";
-    (e.currentTarget as HTMLElement).style.userSelect = "none";
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isDraggingRef.current || !categoryScrollRef.current) return;
-
-    const x = e.pageX - categoryScrollRef.current.offsetLeft;
-    const walk = (x - startXRef.current) * SCROLL_MULTIPLIER;
-    
-    const currentTime = Date.now();
-    const timeDiff = currentTime - lastTimeRef.current;
-    
-    if (timeDiff > 0) {
-      velocityRef.current = calculateVelocity(e.pageX, lastXRef.current, timeDiff);
-    }
-    
-    lastXRef.current = e.pageX;
-    lastTimeRef.current = currentTime;
-    
-    categoryScrollRef.current.scrollLeft = scrollLeftRef.current + walk;
-  };
-
-  const handleMouseUp = () => {
-    if (!categoryScrollRef.current) return;
-    
-    isDraggingRef.current = false;
-    categoryScrollRef.current.style.cursor = "grab";
-    categoryScrollRef.current.style.userSelect = "auto";
-    categoryScrollRef.current.style.scrollBehavior = "smooth";
-
-    applyMomentumScrolling(velocityRef.current);
-  };
-
-  const handleTouchStart = (e: React.TouchEvent) => {
-    if (!categoryScrollRef.current) return;
-    
-    isDraggingRef.current = true;
-    isMovingRef.current = true;
-    
-    if (momentumAnimationRef.current) {
-      cancelAnimationFrame(momentumAnimationRef.current);
-    }
-
-    startXRef.current = e.touches[0].clientX - categoryScrollRef.current.offsetLeft;
-    scrollLeftRef.current = categoryScrollRef.current.scrollLeft;
-    lastXRef.current = e.touches[0].clientX;
-    lastTimeRef.current = Date.now();
-  };
-
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDraggingRef.current || !categoryScrollRef.current) return;
-
-    const x = e.touches[0].clientX - categoryScrollRef.current.offsetLeft;
-    const walk = (x - startXRef.current) * SCROLL_MULTIPLIER;
-
-    const currentTime = Date.now();
-    const timeDiff = currentTime - lastTimeRef.current;
-    
-    if (timeDiff > 0) {
-      velocityRef.current = calculateVelocity(e.touches[0].clientX, lastXRef.current, timeDiff);
-    }
-    
-    lastXRef.current = e.touches[0].clientX;
-    lastTimeRef.current = currentTime;
-
-    categoryScrollRef.current.scrollLeft = scrollLeftRef.current + walk;
-  };
-
-  const handleTouchEnd = () => {
-    if (!categoryScrollRef.current) return;
-    
-    isDraggingRef.current = false;
-
-    applyMomentumScrolling(velocityRef.current);
-  };
   return (
-    <div className="w-full bg-cream border-b border-line relative z-30">
+    <div ref={barRef} className="w-full bg-cream border-b border-line relative z-30">
       {/* ================= DESKTOP ================= */}
+      {/* justify-center-safe: centred while the tabs fit, start-aligned (so the first
+          one stays reachable) once they overflow and the row scrolls. */}
       <div
-        // flex-wrap: unwrapped + justify-center pushed the first and last pills off both
-        // screen edges on tablets (768–820px), and will at any width as categories grow.
-        className={`hidden md:flex flex-wrap justify-center gap-x-6 gap-y-2 py-4 text-ink-soft px-4 ${
-          isRTL ? "" : ""
-        }`}
+        onScroll={updateDropdownPosition}
+        className={`hidden md:flex justify-center-safe gap-x-6 py-4 text-ink-soft px-4 ${ROW}`}
       >
         {/* ===== NEW ===== */}
-        <div>
+        <div className="shrink-0">
           <button
             onClick={() => handleClick("new")}
-            // className={`px-6 py-2 rounded-full text-sm font-medium transition duration-300 border
-            //   ${
-            //     selectedItem === "new"
-            //       ? "text-gold-dark border-gold bg-champagne"
-            //       : "text-ink-soft border-transparent hover:text-gold-dark"
-            //   }
-            // `}
-            className={`px-6 py-2 rounded-full text-sm font-medium transition duration-300 border focus:outline-none focus:ring-0
-  ${
-    selectedItem === "new"
-      ? "text-gold-dark border-gold bg-champagne"
-      : "text-ink-soft border-transparent hover:text-gold-dark"
-  }
-`}
+            className={`px-6 py-2 rounded-full text-sm font-medium whitespace-nowrap transition duration-300 border focus:outline-none focus:ring-0 ${pill(selectedItem === "new")}`}
           >
             {isRTL ? "جديد" : "New"}
           </button>
         </div>
 
-        {/* ===== BRANDS ===== */}
-        <div className="relative">
+        {/* ===== BRANDS ===== (its menu is rendered below the bar) */}
+        <div className="shrink-0">
           <button
+            ref={brandsBtnDesktopRef}
+            aria-expanded={openMenu === "brands"}
             onClick={() => {
               setSelectedItem("brands");
               setOpenMenu(openMenu === "brands" ? null : "brands");
             }}
-            className={`px-6 py-2 rounded-full text-sm font-medium transition duration-300 border
-              ${
-                selectedItem === "brands"
-                  ? "text-gold-dark border-gold bg-champagne"
-                  : "text-ink-soft border-transparent hover:text-gold-dark"
-              }
-            `}
+            className={`px-6 py-2 rounded-full text-sm font-medium whitespace-nowrap transition duration-300 border ${pill(selectedItem === "brands")}`}
           >
             {isRTL ? "العلامات التجارية" : "Brands"}
           </button>
-
-          {/* Brands Dropdown - Show on Click */}
-          {openMenu === "brands" && (
-            <div
-              className={`absolute top-full mt-2 z-50 ${
-                isRTL
-                  ? "right-1/2 translate-x-1/2"
-                  : "left-1/2 -translate-x-1/2"
-              } bg-card border border-line rounded-xl shadow-luxury min-w-80 max-h-96 overflow-y-auto desktop-dropdown-animate`}
-            >
-              {brands.map((brand) => (
-                <div
-                  key={brand._id}
-                  onClick={() => {
-                    setSelectedItem("brands");
-                    setOpenMenu(null);
-                    router.push(`/brands?brand=${brand._id}`);
-                  }}
-                  className={`px-5 py-3 hover:bg-champagne cursor-pointer text-sm font-medium text-ink hover:text-gold-dark border-b border-line last:border-b-0 transition-colors ${
-                    isRTL ? "text-right" : "text-left"
-                  }`}
-                >
-                  {isRTL ? brand.nameArabic : brand.nameEnglish}
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
         {/* ===== DYNAMIC CATEGORIES ===== */}
         {categories.map((cat) => (
-          <div key={cat._id}>
+          <div key={cat._id} className="shrink-0">
             <button
               onClick={() => handleClick(cat._id)}
-              className={`px-6 py-2 rounded-full text-sm font-medium transition duration-300 border
-                ${
-                  selectedItem === cat._id
-                    ? "text-gold-dark border-gold bg-champagne"
-                    : "text-ink-soft border-transparent hover:text-gold-dark"
-                }
-              `}
+              className={`px-6 py-2 rounded-full text-sm font-medium whitespace-nowrap transition duration-300 border ${pill(selectedItem === cat._id)}`}
             >
-              {isRTL ? cat.nameArabic : cat.nameEnglish}
+              {catLabel(cat)}
             </button>
           </div>
         ))}
@@ -535,31 +377,17 @@ const handleClick = (key: string) => {
           aria-label={isRTL ? "الفئات" : "Categories"}
           // py inside the scroller: overflow-x-auto also clips overflow-y, so vertical padding
           // must live here or the pill border/focus-ring gets cut top & bottom.
-          className="flex gap-2.5 whitespace-nowrap overflow-x-auto hide-scrollbar scroll-snap-x select-none px-4 py-2.5"
+          className={`gap-2.5 select-none px-4 py-2.5 overscroll-x-contain ${ROW}`}
           style={{
-            scrollBehavior: 'smooth',
-            scrollPaddingInline: '1rem', // safe gap so first/last pill never clips on snap or scroll-into-view
+            scrollPaddingInline: '1rem', // safe gap so the selected pill never sits flush with an edge
           }}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
         >
           <button
             onClick={() => handleClick("new")}
             role="tab"
             aria-selected={selectedItem === "new"}
             data-active={selectedItem === "new"}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border scroll-snap-align-start shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold
-              ${
-                selectedItem === "new"
-                  ? "text-gold-dark border-gold bg-champagne"
-                  : "text-ink-soft border-transparent hover:text-gold-dark"
-              }
-            `}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${pill(selectedItem === "new")}`}
           >
             {isRTL ? "جديد" : "New"}
           </button>
@@ -569,24 +397,18 @@ const handleClick = (key: string) => {
             ref={brandsBtnRef}
             role="tab"
             aria-selected={selectedItem === "brands"}
+            aria-expanded={openMenu === "brands"}
             data-active={selectedItem === "brands"}
-            onClick={(e) => {
+            onClick={() => {
               if (openMenu === "brands") {
                 router.push("/brands");
                 setOpenMenu(null);
               } else {
                 setSelectedItem("brands");
                 setOpenMenu("brands");
-                setTimeout(updateDropdownPosition, 0);
               }
             }}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium border scroll-snap-align-start shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold
-              ${
-                selectedItem === "brands"
-                  ? "text-gold-dark border-gold bg-champagne"
-                  : "text-ink-soft border-transparent hover:text-gold-dark"
-              }
-            `}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${pill(selectedItem === "brands")}`}
           >
             {isRTL ? "العلامات التجارية" : "Brands"}
           </button>
@@ -598,110 +420,45 @@ const handleClick = (key: string) => {
               role="tab"
               aria-selected={selectedItem === cat._id}
               data-active={selectedItem === cat._id}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium border scroll-snap-align-start shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold
-                ${
-                  selectedItem === cat._id
-                    ? "text-gold-dark border-gold bg-champagne"
-                    : "text-ink-soft border-transparent hover:text-gold-dark"
-                }
-              `}
+              className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap border shrink-0 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${pill(selectedItem === cat._id)}`}
             >
-              {isRTL ? cat.nameArabic : cat.nameEnglish}
+              {catLabel(cat)}
             </button>
           ))}
         </div>
-
-        {/* Mobile Brands Dropdown Rendered outside the scrolling container */}
-        {openMenu === "brands" && (
-          <div
-            className="absolute z-[70] bg-card border border-line rounded-xl shadow-luxury min-w-[240px] max-h-[50vh] overflow-y-auto dropdown-slide-down"
-            style={{ 
-               top: '100%', 
-               left: `${dropdownLeft}px`,
-               marginTop: '4px' 
-            }}
-          >
-            {brands.map((brand) => (
-              <div
-                key={brand._id}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setSelectedItem("brands");
-                  setOpenMenu(null);
-                  router.push(`/brands?brand=${brand._id}`);
-                }}
-                className={`px-5 py-3 hover:bg-champagne cursor-pointer text-sm font-medium text-ink hover:text-gold-dark border-b border-line last:border-b-0 transition-colors ${
-                  isRTL ? "text-right" : "text-left"
-                }`}
-              >
-                {isRTL ? brand.nameArabic : brand.nameEnglish}
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
+      {/* Brands menu (both rows): outside the scrollers, clamped inside the viewport */}
+      {openMenu === "brands" && (
+        <div
+          className="absolute top-full mt-1 z-[70] w-80 max-w-[calc(100vw-2rem)] bg-card border border-line rounded-xl shadow-luxury max-h-[50vh] md:max-h-96 overflow-y-auto dropdown-slide-down"
+          style={{ left: `${dropdownLeft}px` }}
+        >
+          {brands.map((brand) => (
+            <div
+              key={brand._id}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSelectedItem("brands");
+                setOpenMenu(null);
+                router.push(`/brands?brand=${brand._id}`);
+              }}
+              dir={isRTL ? "rtl" : "ltr"}
+              className="px-5 py-3 hover:bg-champagne cursor-pointer text-sm font-medium text-ink hover:text-gold-dark border-b border-line last:border-b-0 transition-colors text-start break-words"
+            >
+              {isRTL ? brand.nameArabic : brand.nameEnglish}
+            </div>
+          ))}
+        </div>
+      )}
+
       <style>{`
-        /* Premium scrollbar hiding */
-        .hide-scrollbar {
-          scrollbar-width: none; /* Firefox */
-          -ms-overflow-style: none; /* IE & Edge */
-          -webkit-overflow-scrolling: touch; /* iOS momentum scrolling */
-        }
-
-        .hide-scrollbar::-webkit-scrollbar {
-          display: none; /* Chrome, Safari, Edge Chromium */
-        }
-
-        /* Scroll snap container with premium feel */
-        .scroll-snap-x {
-          scroll-snap-type: x mandatory;
-          scroll-snap-stop: always;
-          scroll-behavior: smooth;
-          scroll-padding: 0px;
-          -webkit-touch-callout: none;
-          -webkit-user-select: none;
-          touch-action: pan-x; /* Allow native horizontal panning */
-          overscroll-behavior-x: contain; /* Prevent browser bounce */
-        }
-
-        /* Scroll snap alignment for items */
-        .scroll-snap-align-start {
-          scroll-snap-align: start;
-          scroll-snap-stop: always;
-          flex-shrink: 0; /* Prevent button squishing */
-        }
-
-        /* Premium drag cursor feedback */
-        .scroll-snap-x {
-          cursor: grab;
-          cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="16" font-size="20">✋</text></svg>') 16 16, grab;
-        }
-
-        .scroll-snap-x:active {
-          cursor: grabbing;
-          cursor: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><text y="16" font-size="20">✊</text></svg>') 16 16, grabbing;
-        }
-
-        /* Smooth animation without jitter */
-        .scroll-snap-x * {
-          backface-visibility: hidden; /* Reduce jitter */
-          -webkit-font-smoothing: antialiased;
-          -webkit-touch-callout: none;
-        }
-
         /* Prevent selection while dragging */
         .select-none {
           user-select: none;
           -webkit-user-select: none;
           -moz-user-select: none;
           -ms-user-select: none;
-        }
-
-        /* Performance optimization for buttons */
-        .scroll-snap-align-start {
-          will-change: transform;
-          transform: translateZ(0);
         }
 
         /* Smooth transitions */
@@ -722,20 +479,6 @@ const handleClick = (key: string) => {
         }
         .dropdown-slide-down {
           animation: dropdownSlideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        }
-
-        @keyframes desktopDropdownSlide {
-          from {
-            opacity: 0;
-            transform: translateY(-10px) translateX(var(--tw-translate-x));
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0) translateX(var(--tw-translate-x));
-          }
-        }
-        .desktop-dropdown-animate {
-          animation: desktopDropdownSlide 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
         }
       `}</style>
     </div>

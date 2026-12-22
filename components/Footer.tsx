@@ -183,13 +183,13 @@ export default function Footer() {
               {t('footer.allRightsReserved')}
             </p>
             <div className="flex flex-col md:flex-row md:flex-wrap gap-4 justify-center md:justify-end">
-              <Link href="/privacy" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
+              <Link href="/privacy" prefetch={false} className={`inline-block py-1 -my-1 text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
                 {t('footer.privacyPolicy')}
               </Link>
-              <Link href="/terms" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
+              <Link href="/terms" prefetch={false} className={`inline-block py-1 -my-1 text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
                 {t('footer.termsOfService')}
               </Link>
-              <Link href="/returns" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
+              <Link href="/returns" prefetch={false} className={`inline-block py-1 -my-1 text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
                 {t('footer.returnRefundPolicy')}
               </Link>
             </div>

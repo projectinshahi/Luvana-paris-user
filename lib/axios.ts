@@ -19,15 +19,10 @@ const api: AxiosInstance = axios.create({
 api.interceptors.request.use(
   (config) => {
     if (typeof window !== "undefined") {
+      // No per-request logging: request bodies include login passwords.
       const token = localStorage.getItem("token");
-      if (token) {
-        config.headers.Authorization = `Bearer ${token}`;
-        console.log(`[Axios] 🔐 Token attached to ${config.method?.toUpperCase()} ${config.url}`);
-      } else {
-        console.warn(`[Axios] ⚠️ No token found for ${config.method?.toUpperCase()} ${config.url}`);
-      }
+      if (token) config.headers.Authorization = `Bearer ${token}`;
     }
-    console.log(`[Axios] 📤 Request: ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`, config.data);
     return config;
   },
   (error) => {
@@ -40,10 +35,7 @@ api.interceptors.request.use(
 // RESPONSE INTERCEPTOR - Handle errors globally
 // ────────────────────────────────────────────────────────────────────────────
 api.interceptors.response.use(
-  (response) => {
-    console.log(`[Axios] ✅ Response: ${response.status} ${response.config.url}`, response.data);
-    return response;
-  },
+  (response) => response, // not logged: responses include login tokens
   (error: AxiosError) => {
     const status = error.response?.status;
     const data = error.response?.data as any;

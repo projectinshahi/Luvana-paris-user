@@ -43,14 +43,14 @@
   --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Height of the fixed navbar. Navbar.tsx overwrites this with the measured value;
-   these match it so layout is right even before that runs. */
+/* Height of the fixed navbar as server-rendered (the promotion strip loads client-side).
+   Navbar.tsx overwrites it with the measured value once JS runs. */
 :root {
-  --navbar-h: 106px;
+  --navbar-h: 69px;
 }
 @media (min-width: 640px) {
   :root {
-    --navbar-h: 109px;
+    --navbar-h: 73px;
   }
 }
 

@@ -589,7 +589,9 @@ export default function YourOrdersPage() {
   const { isRTL } = useLanguage();
   const { formatPrice } = useCurrency();
 
-  const [orders, setOrders]           = useState<Order[]>([]);
+  // Fetched once; names/images are picked for the language at render, so switching
+  // it needs no refetch.
+  const [rawOrders, setRawOrders]     = useState<any[]>([]);
   const [loading, setLoading]         = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
@@ -603,22 +605,7 @@ export default function YourOrdersPage() {
       try {
         const token = localStorage.getItem("token");
         const res   = await api.get("/user/order", { headers: { Authorization: `Bearer ${token}` } });
-        const raw   = res.data.orders || [];
-
-        setOrders(
-          raw.map((order: any) => ({
-            id:     order.orderId,
-            date:   order.createdAt,
-            status: order.status,
-            total:  order.price ,
-            items:  order.orderItem.map((item: any) => ({
-              name:     isRTL ? item.productNameArabic  || item.product?.nameArabic  : item.productNameEnglish || item.product?.nameEnglish,
-              image:    isRTL ? item.productImageArabic : item.productImageEnglish,
-              quantity: item.quantity,
-              price:    item.price,
-            })),
-          }))
-        );
+        setRawOrders(res.data.orders || []);
       } catch (err) {
         if ((err as { response?: { status?: number } })?.response?.status === 401) setNeedsLogin(true);
         else console.error("Failed to fetch orders:", err);
@@ -627,7 +614,20 @@ export default function YourOrdersPage() {
       }
     };
     fetchOrders();
-  }, [isRTL]);
+  }, []);
+
+  const orders: Order[] = rawOrders.map((order: any) => ({
+    id:     order.orderId,
+    date:   order.createdAt,
+    status: order.status,
+    total:  order.price ,
+    items:  order.orderItem.map((item: any) => ({
+      name:     isRTL ? item.productNameArabic  || item.product?.nameArabic  : item.productNameEnglish || item.product?.nameEnglish,
+      image:    isRTL ? item.productImageArabic : item.productImageEnglish,
+      quantity: item.quantity,
+      price:    item.price,
+    })),
+  }));
 
   /* ─── filter ─── */
   const filtered = orders.filter((o) => {

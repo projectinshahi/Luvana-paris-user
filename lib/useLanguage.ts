@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback } from 'react';
 
 export const useLanguage = () => {
   const { i18n, t } = useTranslation('common');
-  const [currentLanguage, setCurrentLanguage] = useState<string>('en');
+  // Read straight from i18n (not copied into state by an effect): a copy lagged one
+  // render behind, so Arabic pages re-laid out after app/providers.tsx revealed them.
+  const currentLanguage = i18n.language || 'en';
 
   const languages = [
     { code: 'en', name: 'English', flag: 'https://flagcdn.com/w40/gb.png' },
@@ -14,7 +16,6 @@ export const useLanguage = () => {
   const changeLanguage = useCallback(async (langCode: string) => {
     try {
       await i18n.changeLanguage(langCode);
-      setCurrentLanguage(langCode);
       
       if (typeof window !== 'undefined') {
         document.documentElement.lang = langCode;
@@ -35,10 +36,6 @@ export const useLanguage = () => {
       console.error('Failed to change language:', error);
     }
   }, [i18n]);
-
-  useEffect(() => {
-    setCurrentLanguage(i18n.language || 'en');
-  }, [i18n.language]);
 
   const currentLang = languages.find((lang) => lang.code === currentLanguage) || languages[0];
   const isRTL = currentLanguage === 'ar';

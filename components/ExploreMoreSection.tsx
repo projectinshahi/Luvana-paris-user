@@ -4,10 +4,11 @@ import Image from "next/image";
 import { imageSrc, showPlaceholder } from "@/lib/cloudinary";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Swiper, SwiperSlide } from "swiper/react";
 import { getHome } from "@/lib/homeData";
-import { Autoplay, Pagination, Keyboard, A11y } from "swiper/modules";
+import { Autoplay, Pagination, Keyboard, A11y, FreeMode, Mousewheel } from "swiper/modules";
+import { marqueeSwipe } from "@/lib/marqueeSwipe";
 import "swiper/css";
 import "swiper/css/pagination";
 
@@ -30,7 +31,6 @@ export default function ExploreMoreSection({ initialData }: { initialData?: any 
     ((initialData?.categories as CategoryFromBackend[] | undefined) ?? []).filter((c) => c.status === "active")
   );
   const [loaded, setLoaded] = useState(() => !!initialData);
-  const router = useRouter();
   const swiperRef = useRef<any>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef(false);
@@ -110,7 +110,7 @@ export default function ExploreMoreSection({ initialData }: { initialData?: any 
 
         /* Continuous marquee — constant-speed, seamless infinite scroll */
         .swiper-marquee .swiper-wrapper {
-          transition-timing-function: linear !important;
+          transition-timing-function: linear; /* no !important: a swipe's glide sets its own timing inline (lib/marqueeSwipe) */
         }
       `}</style>
 
@@ -155,7 +155,7 @@ export default function ExploreMoreSection({ initialData }: { initialData?: any 
             <div
               ref={carouselRef}
               className="relative"
-              onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; hoverRef.current = true; const s = swiperRef.current; if (!s) return; s.autoplay?.stop(); s.setTransition(0); s.setTranslate(s.getTranslate()); }}
+              onPointerEnter={(e) => { if (e.pointerType !== "mouse") return; hoverRef.current = true; const s = swiperRef.current; if (!s) return; s.autoplay?.stop(); s.setTransition(0); s.setTranslate(s.getTranslate()); s.animating = false; s.updateActiveIndex(); /* the freeze cancels the transition, so nothing clears the flag (loop mode ignores the arrows while it is set) and the index still names the slide it was heading to */ }}
               onPointerLeave={(e) => { if (e.pointerType !== "mouse") return; hoverRef.current = false; const s = swiperRef.current; if (!s) return; s.animating = false; /* freeze cancels the transition (no transitionend) → animating stays true → loop's slideNext bails; reset it so autoplay can advance */ s.setTransition(s.params.speed); s.autoplay?.start(); }}
             >
               {/* Prev — circular, vertically centered, on the carousel's left edge */}
@@ -169,7 +169,8 @@ export default function ExploreMoreSection({ initialData }: { initialData?: any 
 
               <Swiper
                 onSwiper={(s) => (swiperRef.current = s)}
-                modules={[Autoplay, Pagination, Keyboard, A11y]}
+                {...marqueeSwipe}
+                modules={[Autoplay, Pagination, Keyboard, A11y, FreeMode, Mousewheel]}
                 spaceBetween={12}
                 slidesPerView={2}
                 loop={true}
@@ -215,11 +216,12 @@ export default function ExploreMoreSection({ initialData }: { initialData?: any 
 
                   return (
                     <SwiperSlide key={`${item._id}-${index}`} className="h-auto">
-                      <div
-                        className="group cursor-pointer h-full flex flex-col transition-transform duration-300 hover:-translate-y-1"
-                        onClick={() => router.push(`/brands?category=${item._id}`)}
+                      {/* A real link: Swiper's drag guard (preventDefault) stops it firing after a swipe. */}
+                      <Link
+                        href={`/brands?category=${item._id}`}
+                        className="group h-full flex flex-col transition-transform duration-300 hover:-translate-y-1"
                       >
-                        <div className="relative w-full h-80 overflow-hidden rounded-xl border border-gold/40 hover:border-gold-dark shadow-luxury hover:shadow-luxury-lg transition-all duration-300">
+                        <div className="relative w-full aspect-[4/5] overflow-hidden rounded-xl border border-gold/40 hover:border-gold-dark shadow-luxury hover:shadow-luxury-lg transition-all duration-300">
                           {img && (
                             <Image
                               src={imageSrc(img)}
@@ -247,7 +249,7 @@ export default function ExploreMoreSection({ initialData }: { initialData?: any 
                         >
                           {description}
                         </p>
-                      </div>
+                      </Link>
                     </SwiperSlide>
                   );
                 })}
@@ -269,27 +271,27 @@ export default function ExploreMoreSection({ initialData }: { initialData?: any 
               <>
               <div aria-hidden className="grid grid-cols-2 gap-3 min-[480px]:gap-4 md:grid-cols-3 md:gap-5 lg:grid-cols-4 lg:gap-6 xl:grid-cols-5">
                   <div className="">
-                    <div className="w-full h-80 rounded-xl border border-gold/40 skeleton-luxury" />
+                    <div className="w-full aspect-[4/5] rounded-xl border border-gold/40 skeleton-luxury" />
                     <div className="mt-6 h-7 w-1/2 skeleton-luxury" />
                     <div className="mt-3 h-12 w-full skeleton-luxury" />
                   </div>
                   <div className="">
-                    <div className="w-full h-80 rounded-xl border border-gold/40 skeleton-luxury" />
+                    <div className="w-full aspect-[4/5] rounded-xl border border-gold/40 skeleton-luxury" />
                     <div className="mt-6 h-7 w-1/2 skeleton-luxury" />
                     <div className="mt-3 h-12 w-full skeleton-luxury" />
                   </div>
                   <div className="hidden md:block ">
-                    <div className="w-full h-80 rounded-xl border border-gold/40 skeleton-luxury" />
+                    <div className="w-full aspect-[4/5] rounded-xl border border-gold/40 skeleton-luxury" />
                     <div className="mt-6 h-7 w-1/2 skeleton-luxury" />
                     <div className="mt-3 h-12 w-full skeleton-luxury" />
                   </div>
                   <div className="hidden lg:block ">
-                    <div className="w-full h-80 rounded-xl border border-gold/40 skeleton-luxury" />
+                    <div className="w-full aspect-[4/5] rounded-xl border border-gold/40 skeleton-luxury" />
                     <div className="mt-6 h-7 w-1/2 skeleton-luxury" />
                     <div className="mt-3 h-12 w-full skeleton-luxury" />
                   </div>
                   <div className="hidden xl:block ">
-                    <div className="w-full h-80 rounded-xl border border-gold/40 skeleton-luxury" />
+                    <div className="w-full aspect-[4/5] rounded-xl border border-gold/40 skeleton-luxury" />
                     <div className="mt-6 h-7 w-1/2 skeleton-luxury" />
                     <div className="mt-3 h-12 w-full skeleton-luxury" />
                   </div>
