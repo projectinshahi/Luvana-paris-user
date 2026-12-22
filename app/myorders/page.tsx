@@ -594,6 +594,8 @@ export default function YourOrdersPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState<string>("all");
   const [expanded, setExpanded]       = useState<string | null>(null);
+  // Signed out: the API answers 401. Say so instead of "No orders found".
+  const [needsLogin, setNeedsLogin]   = useState(false);
 
   /* ─── fetch ─── */
   useEffect(() => {
@@ -618,7 +620,8 @@ export default function YourOrdersPage() {
           }))
         );
       } catch (err) {
-        console.error("Failed to fetch orders:", err);
+        if ((err as { response?: { status?: number } })?.response?.status === 401) setNeedsLogin(true);
+        else console.error("Failed to fetch orders:", err);
       } finally {
         setLoading(false);
       }
@@ -712,7 +715,7 @@ export default function YourOrdersPage() {
         }
       `}</style>
 
-      <div className="orders-root min-h-screen bg-cream text-ink pt-20 pb-24">
+      <div className="orders-root min-h-screen bg-cream text-ink pt-[calc(var(--navbar-h)_+_2rem)] pb-24">
 
         {/* ── background texture ── */}
         <div className="fixed inset-0 pointer-events-none" style={{
@@ -763,7 +766,7 @@ export default function YourOrdersPage() {
               <select
                 value={filterStatus}
                 onChange={(e) => setFilterStatus(e.target.value)}
-                className={`input-focus filter-select bg-card border border-line rounded-lg py-3 text-sm text-ink-soft focus:outline-none appearance-none cursor-pointer transition-all ${
+                className={`input-focus filter-select w-full bg-card border border-line rounded-lg py-3 text-sm text-ink-soft focus:outline-none appearance-none cursor-pointer transition-all ${
                   isRTL ? "pr-4 pl-10 text-right" : "pl-10 pr-8 text-left"
                 }`}
               >
@@ -784,8 +787,8 @@ export default function YourOrdersPage() {
               <div className="w-20 h-20 rounded-full bg-gold/10 border border-gold/20 flex items-center justify-center mb-6">
                 <Package size={32} className="text-gold-dark/50" />
               </div>
-              <h3 className="display-font text-2xl font-light text-ink mb-2">{t("orders.noOrders")}</h3>
-              <p className="text-muted text-sm">{t("orders.tryAdjusting")}</p>
+              <h3 className="display-font text-2xl font-light text-ink mb-2">{t(needsLogin ? "orders.signInTitle" : "orders.noOrders")}</h3>
+              <p className="text-muted text-sm">{t(needsLogin ? "orders.signInHint" : "orders.tryAdjusting")}</p>
             </div>
           ) : (
 

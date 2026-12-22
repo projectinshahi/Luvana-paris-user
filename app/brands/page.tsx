@@ -3,6 +3,7 @@
 import { useState, useEffect, useMemo, Suspense } from "react";
 import { ShoppingCart, Heart, X, Search, SlidersHorizontal, ChevronDown, Sparkles } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { getHome } from "@/lib/homeData";
 import { useDebounce } from "@/lib/useDebounce";
 import { useLanguage } from "@/lib/useLanguage";
@@ -72,7 +73,7 @@ function ProductCard({
   isArabic,
   selectedVariantId,
   formatPrice,
-  onCardClick,
+  href,
   onAddToCart,
   onWishlist,
 }: {
@@ -80,7 +81,7 @@ function ProductCard({
   isArabic: boolean;
   selectedVariantId?: string;
   formatPrice: (n: number) => string;
-  onCardClick: () => void;
+  href: string;
   onAddToCart: (e: React.MouseEvent) => void;
   onWishlist: (e: React.MouseEvent) => void;
 }) {
@@ -104,10 +105,10 @@ function ProductCard({
   const price = selectedVariant?.price ?? product.minPrice ?? 0;
 
   return (
-    <div
-      onClick={onCardClick}
-      className="lux-card group relative rounded-2xl overflow-hidden cursor-pointer flex flex-col"
-    >
+    // The product name is a real link stretched over the card (after:inset-0), so the
+    // card opens with keyboard, middle-click and "open in new tab", and crawlers can
+    // follow it. The wishlist and cart buttons sit above it (z-10).
+    <div className="lux-card group relative rounded-2xl overflow-hidden flex flex-col">
       {/* ── Image ── */}
       <div className="relative w-full aspect-[3/4] overflow-hidden bg-champagne">
         <img
@@ -125,7 +126,8 @@ function ProductCard({
         <button
           onClick={onWishlist}
           aria-label={isArabic ? "أضف إلى المفضلة" : "Add to wishlist"}
-          className="absolute top-3 right-3 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 opacity-0 group-hover:opacity-100 translate-y-1 group-hover:translate-y-0 text-ink-soft hover:text-gold"
+          // Hover-reveal only where hover exists: touch screens always show it.
+          className="absolute top-3 right-3 z-10 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 focus-visible:opacity-100 focus-visible:translate-y-0 text-ink-soft hover:text-gold"
           style={{ background: "rgba(255,253,249,0.9)", backdropFilter: "blur(8px)" }}
           onMouseEnter={(e) => { e.currentTarget.style.background = "#FAF6EF"; }}
           onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,253,249,0.9)"; }}
@@ -142,7 +144,9 @@ function ProductCard({
         </p>
 
         <h3 className="font-semibold text-xs sm:text-sm leading-snug mb-1.5 text-ink group-hover:text-gold-dark transition-colors line-clamp-2">
-          {name}
+          <Link href={href} className="after:absolute after:inset-0">
+            {name}
+          </Link>
         </h3>
 
         <p className="text-[11px] text-muted line-clamp-2 mb-2 flex-1 leading-relaxed hidden sm:block">
@@ -159,7 +163,7 @@ function ProductCard({
         {/* Add to Cart */}
         <button
           onClick={onAddToCart}
-          className="lux-btn-cart w-full flex items-center justify-center gap-1.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold tracking-wide transition-all duration-300"
+          className="lux-btn-cart relative z-10 w-full flex items-center justify-center gap-1.5 py-2 sm:py-2.5 rounded-xl text-[11px] sm:text-xs font-semibold tracking-wide transition-all duration-300"
         >
           <ShoppingCart size={12} strokeWidth={2.5} className="sm:hidden" />
           <ShoppingCart size={14} strokeWidth={2.5} className="hidden sm:block" />
@@ -671,7 +675,7 @@ function BrandsPageContent() {
                         isArabic={isArabic}
                         selectedVariantId={selectedVariants[product._id]}
                         formatPrice={formatPrice}
-                        onCardClick={() => router.push(`/brands/${product._id}`)}
+                        href={`/brands/${product._id}`}
                         onAddToCart={(e) => handleAddToCart(e, product)}
                         onWishlist={(e) => handleWishlist(e, product)}
                       />

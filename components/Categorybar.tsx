@@ -432,7 +432,9 @@ const handleClick = (key: string) => {
     <div className="w-full bg-cream border-b border-line relative z-30">
       {/* ================= DESKTOP ================= */}
       <div
-        className={`hidden md:flex justify-center gap-6 py-4 text-ink-soft px-4 ${
+        // flex-wrap: unwrapped + justify-center pushed the first and last pills off both
+        // screen edges on tablets (768–820px), and will at any width as categories grow.
+        className={`hidden md:flex flex-wrap justify-center gap-x-6 gap-y-2 py-4 text-ink-soft px-4 ${
           isRTL ? "" : ""
         }`}
       >

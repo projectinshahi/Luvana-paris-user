@@ -132,6 +132,7 @@
     "off": "OFF",
     "colors": "Colors",
     "addToCart": "Add to Cart",
+    "outOfStock": "Out of stock",
     "productDetails": "Product Details",
     "ingredients": "Ingredients",
     "howToUse": "How To Use",
@@ -180,7 +181,9 @@
   "searchPlaceholder": "Search by order ID or product…",
   "noOrders": "No orders found",
   "tryAdjusting": "Try adjusting your search or filter",
-   "historyCount": "{{count}} order in your history",
-  "historyCount_plural": "{{count}} orders in your history"
+  "historyCount_one": "{{count}} order in your history",
+  "historyCount_other": "{{count}} orders in your history",
+  "signInTitle": "Sign in to view your orders",
+  "signInHint": "Your order history appears here once you sign in."
 }
 }

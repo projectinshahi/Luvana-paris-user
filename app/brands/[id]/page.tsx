@@ -775,6 +775,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   ShoppingCart,
   Heart,
@@ -1496,13 +1497,10 @@ const handleImageMouseMove = useCallback(
               const simName = currentLanguage === "ar" ? item.nameArabic || item.nameEnglish : item.nameEnglish;
 
               return (
-                <div
+                <Link
                   key={item._id}
-                //   className="bg-[#1A1A1A] rounded-lg overflow-hidden"
-                //  key={productId}
-                //       onClick={() => router.push(`/brands/${productId}`)}
-                  className="card-luxury overflow-hidden cursor-pointer"
-                  onClick={() => router.push(`/brands/${item._id}`)}
+                  href={`/brands/${item._id}`}
+                  className="card-luxury overflow-hidden block"
                 >
                   <img
                     src={imageSrc(simImage, 640)}
@@ -1519,7 +1517,7 @@ const handleImageMouseMove = useCallback(
                       {formatPrice(item.minPrice)}
                     </p>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>

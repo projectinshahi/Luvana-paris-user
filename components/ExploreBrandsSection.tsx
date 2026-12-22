@@ -546,7 +546,8 @@ const router = useRouter();
             <button
               key={index}
               onClick={() => goToSlide(index)}
-              className="relative group/dot transition-transform duration-300 ease-out hover:scale-110"
+              // py-3 -my-3: ~30px touch target around the 4–6px bar, same visual position.
+              className="relative group/dot py-3 -my-3 transition-transform duration-300 ease-out hover:scale-110"
               aria-label={`Go to slide ${index + 1}`}
             >
               {/* Progress bar background */}

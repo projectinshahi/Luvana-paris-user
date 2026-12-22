@@ -131,6 +131,7 @@
     "off": "خصم",
     "colors": "الألوان",
     "addToCart": "أضف إلى السلة",
+    "outOfStock": "نفد من المخزون",
     "productDetails": "تفاصيل المنتج",
     "ingredients": "المكونات",
     "howToUse": "طريقة الاستخدام",
@@ -184,7 +185,13 @@
   "searchPlaceholder": "ابحث باستخدام رقم الطلب أو المنتج…",
   "noOrders": "لم يتم العثور على طلبات",
   "tryAdjusting": "حاول تعديل البحث أو الفلتر",
-    "historyCount": "لديك {{count}} طلب في سجلك",
-  "historyCount_plural": "لديك {{count}} طلبات في سجلك"
+  "historyCount_zero": "لا توجد طلبات في سجلك",
+  "historyCount_one": "لديك طلب واحد في سجلك",
+  "historyCount_two": "لديك طلبان في سجلك",
+  "historyCount_few": "لديك {{count}} طلبات في سجلك",
+  "historyCount_many": "لديك {{count}} طلبًا في سجلك",
+  "historyCount_other": "لديك {{count}} طلب في سجلك",
+  "signInTitle": "سجّل الدخول لعرض طلباتك",
+  "signInHint": "سيظهر سجل طلباتك هنا بعد تسجيل الدخول."
 }
 }
