@@ -10,7 +10,7 @@ import { useEffect, useState, useRef, useMemo } from "react";
 import { toast } from "react-toastify";
 import api from "@/lib/axios";
 import { getHome } from "@/lib/homeData";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, Keyboard, A11y } from 'swiper/modules';
 import 'swiper/css';
@@ -56,7 +56,6 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
 
   const [products, setProducts] = useState<Product[]>(() => initialData?.featuredProducts ?? []);
   const [loaded, setLoaded] = useState(() => !!initialData);
-  const router = useRouter();
   const swiperRef = useRef<any>(null);
   const carouselRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef(false);
@@ -317,18 +316,18 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
 
                 return (
                   <SwiperSlide key={`${product._id}-${index}`} className="h-auto">
-                    <div
-                      className="bg-card rounded-xl overflow-hidden product-card-hover flex flex-col w-full h-full cursor-pointer border border-line shadow-luxury"
-                      onClick={() => router.push(`/brands/${product._id}`)}
-                    >
+                    {/* The name is a real link stretched over the card (keyboard, new tab,
+                        crawlers); buttons sit above it. Hover-reveal applies only where hover
+                        exists, so touch screens always show the wishlist and Add to Cart. */}
+                    <div className="group relative bg-card rounded-xl overflow-hidden product-card-hover flex flex-col w-full h-full border border-line shadow-luxury">
                       {/* IMAGE */}
-                      <div className="group relative w-full aspect-[3/4] bg-linear-to-b from-champagne to-sand">
+                      <div className="relative w-full aspect-[3/4] bg-linear-to-b from-champagne to-sand">
                         <div className="relative w-full h-full overflow-hidden">
                           {/* Wishlist */}
                           <button
                             onClick={(e) => handleAddToWishlist(product, e)}
                             aria-label="Add to wishlist"
-                            className="absolute top-4 end-4 z-10 w-9 h-9 rounded-full bg-card/90 backdrop-blur-md flex items-center justify-center opacity-0 group-hover:opacity-100 transition-all duration-300 hover:bg-champagne hover:text-gold text-ink-soft focus-visible:ring-2 focus-visible:ring-gold focus:outline-none"
+                            className="absolute top-4 end-4 z-10 w-9 h-9 rounded-full bg-card/90 backdrop-blur-md flex items-center justify-center [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all duration-300 hover:bg-champagne hover:text-gold text-ink-soft focus-visible:ring-2 focus-visible:ring-gold focus:outline-none"
                           >
                             <Heart className="w-4 h-4" />
                           </button>
@@ -345,7 +344,7 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
                           )}
 
                           {/* Add to Cart Overlay */}
-                          <div className="absolute inset-x-0 bottom-0 p-4 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out bg-gradient-to-t from-cream/90 to-transparent">
+                          <div className="absolute inset-x-0 bottom-0 z-10 p-4 [@media(hover:hover)]:translate-y-full group-hover:translate-y-0 group-focus-within:translate-y-0 transition-transform duration-300 ease-out bg-gradient-to-t from-cream/90 to-transparent">
                             <button
                               onClick={(e) => handleAddToCart(product, e)}
                               className={`w-full py-3 rounded-lg bg-gold hover:bg-gold-dark text-cream text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ink focus:outline-none ${isRTL ? "font-arabic" : ""}`}
@@ -359,7 +358,9 @@ export default function BestSellers({ initialData }: { initialData?: any }) {
                       {/* TEXT */}
                       <div className="p-5 flex flex-col grow justify-between">
                         <h3 className={`text-sm mb-3 text-ink font-medium line-clamp-2 ${isRTL ? "text-right font-arabic" : "text-left"}`}>
-                          {name}
+                          <Link href={`/brands/${product._id}`} className="after:absolute after:inset-0">
+                            {name}
+                          </Link>
                         </h3>
                         <p className={`text-ink font-semibold text-base ${isRTL ? "text-right" : "text-left"}`}>
                           {price ? formatPrice(price) : "—"}

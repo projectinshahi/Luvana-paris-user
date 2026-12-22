@@ -302,8 +302,14 @@ export default function ImageSection({ initialData }: { initialData?: any }) {
   // below, which follow the banner formats in use: portrait mobile assets and 2:1
   // desktop banners. ponytail: change HERO_DEFAULT_RATIO (and the CSS fallbacks in
   // sizeClass) if the house banner format changes; returning visitors adapt anyway.
-  const HERO_DEFAULT_RATIO = { mobile: 9 / 16, desktop: 2 };
-  const sizeClass = "aspect-[var(--hero-ratio-m,9/16)] md:aspect-[var(--hero-ratio-d,2/1)]";
+  // Phones only get portrait art if some banner ships a mobile asset; otherwise they show
+  // the landscape desktop banners, and a 9:16 box left first-time visitors with ~400px of
+  // empty space around them. Banners come from the server, so this is known at first paint.
+  const hasMobileArt = banners.some((b) => (isRTL ? b.imageMobileUrlArabic : b.imageMobileUrlEnglish));
+  const HERO_DEFAULT_RATIO = { mobile: hasMobileArt ? 9 / 16 : 2, desktop: 2 };
+  const sizeClass = hasMobileArt
+    ? "aspect-[var(--hero-ratio-m,9/16)] md:aspect-[var(--hero-ratio-d,2/1)]"
+    : "aspect-[var(--hero-ratio-m,2/1)] md:aspect-[var(--hero-ratio-d,2/1)]";
   const sizeStyle = undefined;
   const boxRatio = useMemo(() => {
     if (typeof window === "undefined") return undefined;
@@ -311,7 +317,7 @@ export default function ImageSection({ initialData }: { initialData?: any }) {
       getComputedStyle(document.documentElement).getPropertyValue(isMobile ? "--hero-ratio-m" : "--hero-ratio-d")
     );
     return fromLastVisit > 0 ? fromLastVisit : isMobile ? HERO_DEFAULT_RATIO.mobile : HERO_DEFAULT_RATIO.desktop;
-  }, [isMobile]);
+  }, [isMobile, HERO_DEFAULT_RATIO.mobile, HERO_DEFAULT_RATIO.desktop]);
 
   // The best ratio for this device, saved for the next visit (never applied mid-visit).
   // On phones, banners that ship a mobile asset decide it, and portrait ones win over

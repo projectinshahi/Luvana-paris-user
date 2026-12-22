@@ -292,6 +292,9 @@ export default function CheckoutPage() {
   const [payError, setPayError] = useState("");
 
   // ── fetch cart on mount ──
+  // Signed out: the cart API answers 401. Say so instead of "Your cart is empty".
+  const [needsLogin, setNeedsLogin] = useState(false);
+
   useEffect(() => {
     const fetchCart = async () => {
       try {
@@ -299,7 +302,8 @@ export default function CheckoutPage() {
         setCartItems(res.data.items || []);
         setSummary(res.data.summary || {});
       } catch (err) {
-        console.error("Cart fetch error:", err);
+        if ((err as { response?: { status?: number } })?.response?.status === 401) setNeedsLogin(true);
+        else console.error("Cart fetch error:", err);
       } finally {
         setCartLoading(false);
       }
@@ -540,7 +544,7 @@ export default function CheckoutPage() {
       >
         <div style={{ textAlign: "center" }}>
           <p style={{ color: "#6D665F", fontSize: 16, marginBottom: 20 }}>
-            Your cart is empty.
+            {needsLogin ? "Please sign in to view your cart and check out." : "Your cart is empty."}
           </p>
           <button
             onClick={() => router.push("/")}

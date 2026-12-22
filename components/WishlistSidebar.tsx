@@ -210,7 +210,7 @@ export default function WishlistSidebar({
                     {!inStock && (
                       <div className="absolute inset-0 flex items-center justify-center">
                         <span className="text-[10px] font-semibold text-white bg-black/70 px-2 py-0.5 rounded-full">
-                          {t("outOfStock")}
+                          {t("productDetail.outOfStock")}
                         </span>
                       </div>
                     )}
@@ -251,7 +251,7 @@ export default function WishlistSidebar({
                         }`}
                       >
                         <ShoppingCart size={12} />
-                        {t("addToCart")}
+                        {t("productDetail.addToCart")}
                       </button>
 
                       <button

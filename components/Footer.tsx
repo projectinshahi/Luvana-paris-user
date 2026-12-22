@@ -122,7 +122,9 @@ export default function Footer() {
             <h4 className={`text-lg font-bold text-ink mb-4 ${isRTL ? 'font-arabic' : ''}`}>
               {t('footer.followUs')}
             </h4>
-            <div className={`flex gap-4 mb-6 justify-center md:justify-start`}>
+            {/* flex-wrap: the md–lg column is narrower than four icons, and squeezed links
+                collapsed their icons to nothing (empty ovals) on tablets. */}
+            <div className={`flex flex-wrap gap-4 mb-6 justify-center md:justify-start`}>
               <a
                 href="#"
                 aria-label="Facebook"
@@ -188,7 +190,7 @@ export default function Footer() {
                 {t('footer.termsOfService')}
               </Link>
               <Link href="/returns" prefetch={false} className={`text-ink-soft hover:text-gold-dark text-sm transition ${isRTL ? 'font-arabic' : ''}`}>
-                {t('Return & Refund Policy')}
+                {t('footer.returnRefundPolicy')}
               </Link>
             </div>
           </div>

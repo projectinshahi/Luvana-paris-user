@@ -93,6 +93,21 @@ function PaymentSuccessPageContent() {
         } catch (err) {
           console.error("[Success] API order lookup failed:", err);
         }
+        // Lookup failed (network, expired session, slow API) but this URL is only issued
+        // once the order exists (payment/callback, payment/processing). Confirm it instead
+        // of falling through to the redirect home, which left paying customers with nothing.
+        setOrderDetails({
+          customerName: "",
+          customerEmail: "",
+          address: "",
+          total: 0,
+          paymentReference: "",
+          orderId: urlOrderId,
+          cartItems: [],
+          paymentStatus: "paid",
+        });
+        setLoading(false);
+        return;
       }
 
       // ── Last resort: lastOrderId in sessionStorage ────────────────────────
@@ -481,7 +496,8 @@ function PaymentSuccessPageContent() {
             }}
           />
 
-          {/* Order Total */}
+          {/* Order Total — hidden when unknown (recovered from an order ID only), never "0.000" */}
+          {orderDetails.total > 0 && (
           <div
             style={{
               display: "flex",
@@ -509,6 +525,7 @@ function PaymentSuccessPageContent() {
               {formatPrice(orderDetails.total)}
             </p>
           </div>
+          )}
         </div>
 
         {/* Next Steps */}
